@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ตลาดหนังสือมือสอง - สตูลวิทยา</title>
+  <style>
+    :root {
+      --primary-color: #0056b3;
+      --bg-color: #f4f6f9;
+      --accent-color: #28a745;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Sarabun', 'Tahoma', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: #333;
+    }
+
+    header {
+      background-color: var(--primary-color);
+      color: white;
+      padding: 1.5rem 1rem;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 20px auto;
+      padding: 0 15px;
+    }
+
+    .action-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary-color);
+    }
+
+    .btn-add {
+      background-color: var(--primary-color);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      display: inline-block;
+      text-align: center;
+      transition: opacity 0.2s;
+    }
+
+    .btn-add:hover {
+      opacity: 0.9;
+    }
+
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 20px;
+    }
+
+    .book-card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .book-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .book-img-container {
+      width: 100%;
+      height: 200px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .book-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .no-img {
+      color: #888;
+      font-size: 0.9em;
+    }
+
+    .book-title {
+      font-weight: bold;
+      font-size: 1.1em;
+      margin-bottom: 6px;
+    }
+
+    .book-tag {
+      display: inline-block;
+      background: #e9ecef;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.8em;
+      color: #495057;
+      margin-bottom: 10px;
+    }
+
+    .price {
+      color: #e63946;
+      font-size: 1.2em;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .btn-contact {
+      background-color: var(--accent-color);
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      width: 100%;
+      margin-top: 10px;
+      transition: opacity 0.2s;
+    }
+
+    .btn-contact:hover {
+      opacity: 0.9;
+    }
+
+    .status-msg {
+      grid-column: 1/-1;
+      text-align: center;
+      padding: 40px;
+      color: #666;
+      font-size: 1.1em;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>📚 SW Book2Hand</h1>
+    <p>ตลาดส่งต่อหนังสือมือสอง โรงเรียนสตูลวิทยา</p>
+  </header>
+
+  <div class="container">
+    <div class="action-bar">
+      <input 
+        type="text" 
+        id="searchInput" 
+        class="search-input" 
+        onkeyup="filterBooks()" 
+        placeholder="ค้นหาชื่อหนังสือ, รายวิชา หรือระดับชั้น..."
+      >
+      <a 
+        href="https://docs.google.com/forms/d/e/1FAIpQLScyyE10-SwP5qX3941NnJ2XW68/viewform" 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        class="btn-add"
+      >➕ ลงขายหนังสือ</a>
+    </div>
+
+    <div class="book-grid" id="bookGrid">
+      <div id="loading" class="status-msg">⏳ กำลังโหลดข้อมูลหนังสือ...</div>
+    </div>
+  </div>
+
+  <script>
+    const csvUrl = 'https://docs.google.com/spreadsheets/d/1-Eu_7m_CrsOkqOjbP34rlR-o9kl8hphOFzDa7D_m8TQ/export?format=csv';
+
+    // แปลง URL รูปภาพ Google Drive เป็น Direct Link
+    function formatDriveUrl(url) {
+      if (!url) return '';
+
+      const match = url.match(/[-\w]{25,}/);
+      if (match) {
+        return `https://drive.google.com/uc?export=view&id=${match[0]}`;
+      }
+
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        return url;
+      }
+
+      return '';
+    }
+
+    // ฟังก์ชันแยก String จาก CSV โดยคำนึงถึง Double Quotes
+    function parseCSVLine(text) {
+      const result = [];
+      let cell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '"') {
+          if (inQuotes && text[i + 1] === '"') {
+            cell += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (c === ',' && !inQuotes) {
+          result.push(cell.trim());
+          cell = '';
+        } else {
+          cell += c;
+        }
+      }
+      result.push(cell.trim());
+      return result;
+    }
+
+    // ฟังก์ชันจัดการปุ่มทักแชต/ติดต่อ
+    function handleContact(contactInfo) {
+      if (!contactInfo) {
+        alert('ไม่ได้ระบุช่องทางการติดต่อ');
+        return;
+      }
+
+      if (contactInfo.startsWith('http://') || contactInfo.startsWith('https://')) {
+        window.open(contactInfo, '_blank');
+      } else {
+        alert(`ช่องทางติดต่อ: ${contactInfo}`);
+      }
+    }
+
+    // ป้องกัน XSS Security
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+    }
+
+    // ดึงข้อมูลและสร้าง Card บนหน้าเว็บ
+    async function loadBooks() {
+      const grid = document.getElementById('bookGrid');
+
+      try {
+        const response = await fetch(csvUrl);
+        if (!response.ok) throw new Error('Network response was not ok');
+
+        const data = await response.text();
+        const lines = data.split('\n').filter(line => line.trim() !== '');
+        const rows = lines.slice(1); // ข้าม Header Row
+
+        grid.innerHTML = '';
+        let hasData = false;
+
+        rows.forEach(rowText => {
+          const cols = parseCSVLine(rowText);
+
+          if (cols.length >= 6) {
+            const imgRaw   = cols[1] || '';
+            const title    = cols[2] || '';
+            const tag      = cols[3] || '';
+            const detail   = cols[4] || '';
+            const price    = cols[5] || '';
+            const contact  = cols[6] || '';
+
+            if (title && !title.includes('ชื่อหนังสือ')) {
+              hasData = true;
+              const imgUrl = formatDriveUrl(imgRaw);
+
+              const imgHTML = imgUrl
+                ? `<img src="${escapeHtml(imgUrl)}" class="book-img" alt="${escapeHtml(title)}" onerror="this.onerror=null; this.parentElement.innerHTML='<span class=\'no-img\'>📷 ไม่พบรูปภาพ</span>';">`
+                : `<span class="no-img">📷 ไม่มีรูปภาพ</span>`;
+
+              const card = document.createElement('div');
+              card.className = 'book-card';
+              card.innerHTML = `
+                <div>
+                  <div class="book-img-container">
+                    ${imgHTML}
+                  </div>
+                  <span class="book-tag">${escapeHtml(tag) || 'ทั่วไป'}</span>
+                  <div class="book-title">${escapeHtml(title)}</div>
+                  <p style="font-size:0.9em; color:#666; margin:4px 0;">${escapeHtml(detail)}</p>
+                </div>
+                <div>
+                  <div class="price">฿${escapeHtml(price)}</div>
+                  <button class="btn-contact" data-contact="${escapeHtml(contact)}">ทักแชตซื้อหนังสือ</button>
+                </div>
+              `;
+
+              const contactBtn = card.querySelector('.btn-contact');
+              contactBtn.addEventListener('click', function() {
+                handleContact(this.getAttribute('data-contact'));
+              });
+
+              grid.appendChild(card);
+            }
+          }
+        });
+
+        if (!hasData) {
+          grid.innerHTML = '<div class="status-msg">ยังไม่มีรายการหนังสือที่ลงขายในขณะนี้</div>';
+        }
+      } catch (err) {
+        console.error('Fetch error:', err);
+        grid.innerHTML = '<div class="status-msg" style="color: #e63946;">❌ ไม่สามารถโหลดข้อมูลได้ในขณะนี้ กรุณาตรวจสอบการแชร์ Google Sheets</div>';
+      }
+    }
+
+    // ฟังก์ชันค้นหาหนังสือ
+    function filterBooks() {
+      const input = document.getElementById('searchInput').value.toLowerCase();
+      const cards = document.getElementsByClassName('book-card');
+
+      for (let i = 0; i < cards.length; i++) {
+        const text = cards[i].innerText.toLowerCase();
+        cards[i].style.display = text.includes(input) ? "" : "none";
+      }
+    }
+
+    // เรียกทำงานทันทีเมื่อโหลดหน้าเว็บ
+    loadBooks();
+  </script>
+</body>
+</html>
